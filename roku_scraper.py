@@ -139,7 +139,7 @@ def write_outputs(channels):
         for c in channels:
             attr = c["name"].replace('"', "'")
             f.write(f'#EXTINF:-1 tvg-id="{c["id"]}" tvg-name="{attr}" '
-                    f'tvg-logo="{c["logo"]}" group-title="Roku",{c["name"]}\n{c["url"]}\n')
+                    f'tvg-logo="{c["logo"]}" group-title="Fast Roku/Tubi",{c["name"]}\n{c["url"]}\n')
 
     tv = ET.Element("tv", {"generator-info-name": "roku_scraper"})
     for c in channels:
