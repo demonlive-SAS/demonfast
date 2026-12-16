@@ -1,0 +1,52 @@
+name: Run scrapers
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"   # every 6 hours (UTC)
+  workflow_dispatch:          # manual "Run workflow" button
+
+permissions:
+  contents: write
+
+concurrency:
+  group: scrapers
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          pip install playwright requests
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+          playwright install --with-deps chromium
+
+      - name: Run both scrapers in parallel
+        run: |
+          python roku_scraper.py & roku=$!
+          python tubi_scraper.py & tubi=$!
+          status=0
+          wait $roku || status=1
+          wait $tubi || status=1
+          exit $status
+
+      - name: Commit updated files
+        if: ${{ !cancelled() }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          shopt -s nullglob
+          files=(*.m3u8 *.m3u *.xml *.xml.gz)
+          [ ${#files[@]} -gt 0 ] || exit 0
+          git add -- "${files[@]}"
+          git diff --cached --quiet && exit 0
+          git commit -m "Update playlists and EPG"
+          git pull --rebase --autostash
+          git push
